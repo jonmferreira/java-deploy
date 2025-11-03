@@ -1,0 +1,136 @@
+name: CI
+
+on:
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  check-changes:
+    name: Verificar arquivos relevantes
+    runs-on: ubuntu-latest
+    outputs:
+      run-build: ${{ steps.detect.outputs.run-build }}
+      run-lint: ${{ steps.detect.outputs.run-lint }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Detectar alterações úteis
+        id: detect
+        run: |
+          git fetch origin "${{ github.base_ref }}" --depth=1
+          CHANGED_FILES=$(git diff --name-only "origin/${{ github.base_ref }}"...HEAD)
+          echo "Arquivos alterados:\n$CHANGED_FILES"
+
+          RUN_BUILD=false
+          RUN_LINT=false
+
+          if [ -z "$CHANGED_FILES" ]; then
+            RUN_BUILD=true
+            RUN_LINT=true
+          else
+            while IFS= read -r file; do
+              [ -z "$file" ] && continue
+              case "$file" in
+                README.md)
+                  continue
+                  ;;
+                .github/*)
+                  continue
+                  ;;
+                *)
+                  RUN_BUILD=true
+                  RUN_LINT=true
+                  break
+                  ;;
+              esac
+            done <<< "$CHANGED_FILES"
+          fi
+
+          echo "run-build=$RUN_BUILD" >> "$GITHUB_OUTPUT"
+          echo "run-lint=$RUN_LINT" >> "$GITHUB_OUTPUT"
+          echo "Build habilitado: $RUN_BUILD"
+          echo "Lint habilitado: $RUN_LINT"
+
+  setup:
+    name: Preparar dependências
+    needs: check-changes
+    if: needs.check-changes.outputs.run-build == 'true' || needs.check-changes.outputs.run-lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Baixar dependências
+        run: mvn -B -pl booking-api -am dependency:go-offline
+      - name: Empacotar repositório Maven
+        run: |
+          tar czf maven-repo.tar.gz -C ~/.m2 repository
+      - name: Publicar artefato de dependências
+        uses: actions/upload-artifact@v4
+        with:
+          name: maven-repo
+          path: maven-repo.tar.gz
+
+  build:
+    name: Build
+    needs:
+      - check-changes
+      - setup
+    if: needs.check-changes.outputs.run-build == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Baixar artefato de dependências
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: .
+      - name: Restaurar repositório Maven
+        run: |
+          mkdir -p ~/.m2
+          tar xzf maven-repo.tar.gz -C ~/.m2
+      - name: Compilar projeto
+        run: mvn -B -pl booking-api -am package -DskipTests
+
+  lint:
+    name: Lint
+    needs:
+      - check-changes
+      - setup
+    if: needs.check-changes.outputs.run-lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configurar JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - name: Baixar artefato de dependências
+        uses: actions/download-artifact@v4
+        with:
+          name: maven-repo
+          path: .
+      - name: Restaurar repositório Maven
+        run: |
+          mkdir -p ~/.m2
+          tar xzf maven-repo.tar.gz -C ~/.m2
+      - name: Executar Checkstyle
+        run: mvn -B -pl booking-api -am checkstyle:check

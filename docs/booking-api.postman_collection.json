@@ -1,0 +1,99 @@
+{
+  "info": {
+    "_postman_id": "1baf5d5a-1111-4a71-b7b7-111111111111",
+    "name": "Barbershop Booking API",
+    "description": "Collection to test the Barbershop booking REST endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Create appointment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"customerId\": \"{{customer_id}}\",\n  \"barberId\": \"{{barber_id}}\",\n  \"serviceId\": \"{{service_id}}\",\n  \"start\": \"{{start}}\",\n  \"end\": \"{{end}}\",\n  \"location\": \"{{location}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/appointments",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments"
+          ]
+        }
+      },
+      "response": []
+    },
+    {
+      "name": "Confirm attendance",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/appointments/{{appointment_id}}/confirm?token={{confirmation_token}}",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "appointments",
+            "{{appointment_id}}",
+            "confirm"
+          ],
+          "query": [
+            {
+              "key": "token",
+              "value": "{{confirmation_token}}"
+            }
+          ]
+        }
+      },
+      "response": []
+    }
+  ],
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "customer_id",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "key": "barber_id",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "key": "service_id",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "key": "start",
+      "value": "2024-01-01T09:00:00"
+    },
+    {
+      "key": "end",
+      "value": "2024-01-01T10:00:00"
+    },
+    {
+      "key": "location",
+      "value": "Main Branch"
+    },
+    {
+      "key": "appointment_id",
+      "value": "00000000-0000-0000-0000-000000000000"
+    },
+    {
+      "key": "confirmation_token",
+      "value": "sample-token"
+    }
+  ]
+}
